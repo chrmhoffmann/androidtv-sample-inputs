@@ -199,6 +199,16 @@ public class RichTvInputService extends BaseTvInputService {
 
         @Override
         public boolean onPlayProgram(Program program, long startPosMs) {
+            Channel currentChannel = getCurrentChannel();
+            if (currentChannel != null && currentChannel.isScrambled()) {
+                releasePlayer();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_CAS_NO_CARD);
+                } else {
+                    notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN);
+                }
+                return false;
+            }
             if (program == null) {
                 requestEpgSync(getCurrentChannelUri());
                 notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING);

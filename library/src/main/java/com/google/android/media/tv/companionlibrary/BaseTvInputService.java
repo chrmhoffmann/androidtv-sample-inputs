@@ -790,6 +790,10 @@ public abstract class BaseTvInputService extends TvInputService {
             return mChannelUri;
         }
 
+        public Channel getCurrentChannel() {
+            return mCurrentChannel;
+        }
+
         private boolean blockContentIfNeeded() {
             if (mCurrentContentRatingSet == null || !mTvInputManager.isParentalControlsEnabled()) {
                 // Content rating is invalid so we don't need to block anymore.

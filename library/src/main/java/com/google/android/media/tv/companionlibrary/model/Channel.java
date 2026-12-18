@@ -32,6 +32,7 @@ public final class Channel {
     private static final long INVALID_CHANNEL_ID = -1;
     private static final int INVALID_INTEGER_VALUE = -1;
     private static final int IS_SEARCHABLE = 1;
+    private static final int IS_SCRAMBLED = 1;
 
     private long mId;
     private String mPackageName;
@@ -53,6 +54,7 @@ public final class Channel {
     private byte[] mInternalProviderData;
     private String mNetworkAffiliation;
     private int mSearchable;
+    private int mScrambled;
     private String mServiceType;
 
     private Channel() {
@@ -64,6 +66,11 @@ public final class Channel {
     /** @return The value of {@link TvContract.Channels#_ID} for the channel. */
     public long getId() {
         return mId;
+    }
+
+    /** @return The value of {@link TvContract.Channels#COLUMN_SCRAMBLED} for the channel. */
+    public boolean isScrambled() {
+        return mScrambled == IS_SCRAMBLED;
     }
 
     /** @return The value of {@link TvContract.Channels#COLUMN_PACKAGE_NAME} for the channel. */
@@ -311,6 +318,9 @@ public final class Channel {
                 values.putNull(TvContract.Channels.COLUMN_APP_LINK_INTENT_URI);
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            values.put(TvContract.Channels.COLUMN_SCRAMBLED, mScrambled);
+        }
         return values;
     }
 
@@ -338,6 +348,7 @@ public final class Channel {
         mInternalProviderData = other.mInternalProviderData;
         mNetworkAffiliation = other.mNetworkAffiliation;
         mSearchable = other.mSearchable;
+        mScrambled = other.mScrambled;
         mServiceType = other.mServiceType;
     }
 
@@ -414,6 +425,11 @@ public final class Channel {
                 builder.setAppLinkText(cursor.getString(index));
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!cursor.isNull(++index)) {
+                builder.setScrambled(cursor.getInt(index) == IS_SCRAMBLED);
+            }
+        }
         return builder.build();
     }
 
@@ -445,6 +461,10 @@ public final class Channel {
                         TvContract.Channels.COLUMN_APP_LINK_POSTER_ART_URI,
                         TvContract.Channels.COLUMN_APP_LINK_TEXT
                     };
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                String[] rColumns = new String[] {TvContract.Channels.COLUMN_SCRAMBLED};
+                return CollectionUtils.concatAll(baseColumns, marshmallowColumns, rColumns);
+            }
             return CollectionUtils.concatAll(baseColumns, marshmallowColumns);
         }
         return baseColumns;
@@ -734,6 +754,18 @@ public final class Channel {
          */
         public Builder setSearchable(boolean searchable) {
             mChannel.mSearchable = searchable ? IS_SEARCHABLE : 0;
+            return this;
+        }
+
+        /**
+         * Sets whether this channel is scrambled (encrypted).
+         *
+         * @param scrambled The value of {@link TvContract.Channels#COLUMN_SCRAMBLED} for the
+         *     channel.
+         * @return This Builder object to allow for chaining of calls to builder methods.
+         */
+        public Builder setScrambled(boolean scrambled) {
+            mChannel.mScrambled = scrambled ? IS_SCRAMBLED : 0;
             return this;
         }
 

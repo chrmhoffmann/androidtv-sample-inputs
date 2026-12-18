@@ -115,6 +115,7 @@ public class XmlTvParser {
     private static final String ATTR_SYSTEM = "system";
     private static final String ATTR_SRC = "src";
     private static final String ATTR_REPEAT_PROGRAMS = "repeat-programs";
+    private static final String ATTR_SCRAMBLED = "scrambled";
     private static final String ATTR_VIDEO_SRC = "video-src";
     private static final String ATTR_VIDEO_TYPE = "video-type";
     private static final String ATTR_APP_LINK_TEXT = "text";
@@ -204,6 +205,7 @@ public class XmlTvParser {
             throws IOException, XmlPullParserException, ParseException {
         String id = null;
         boolean repeatPrograms = false;
+        boolean scrambled = false;
         for (int i = 0; i < parser.getAttributeCount(); ++i) {
             String attr = parser.getAttributeName(i);
             String value = parser.getAttributeValue(i);
@@ -211,6 +213,8 @@ public class XmlTvParser {
                 id = value;
             } else if (ATTR_REPEAT_PROGRAMS.equalsIgnoreCase(attr)) {
                 repeatPrograms = "TRUE".equalsIgnoreCase(value);
+            } else if (ATTR_SCRAMBLED.equalsIgnoreCase(attr)) {
+                scrambled = "TRUE".equalsIgnoreCase(value);
             }
         }
         String displayName = null;
@@ -250,6 +254,7 @@ public class XmlTvParser {
                         .setDisplayNumber(displayNumber)
                         .setOriginalNetworkId(id.hashCode())
                         .setInternalProviderData(internalProviderData)
+                        .setScrambled(scrambled)
                         .setTransportStreamId(0)
                         .setServiceId(0);
         if (icon != null) {
