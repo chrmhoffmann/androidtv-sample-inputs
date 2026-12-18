@@ -21,8 +21,10 @@ import android.media.PlaybackParams;
 import android.media.tv.TvTrackInfo;
 import android.net.Uri;
 import android.os.Build;
+import android.util.Log;
 import android.view.Surface;
 import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
 import androidx.annotation.RequiresApi;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
@@ -38,17 +40,26 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
+import androidx.media3.exoplayer.video.MediaCodecVideoDecoderException;
 import com.google.android.media.tv.companionlibrary.TvPlayer;
 import com.google.android.media.tv.companionlibrary.utils.TvContractUtils;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A wrapper around Media3 {@link ExoPlayer} that implements {@link TvPlayer}.
  */
+@OptIn(markerClass = UnstableApi.class)
 public class DemoPlayer implements Player.Listener, TvPlayer {
+    private static final String TAG = "DemoPlayer";
 
     /** A listener for core events. */
     public interface Listener {
@@ -72,28 +83,24 @@ public class DemoPlayer implements Player.Listener, TvPlayer {
     public static final int TYPE_TEXT = TvTrackInfo.TYPE_SUBTITLE;
 
     private static final float DEFAULT_PLAYBACK_SPEED = 1.0f;
+    private static final Set<String> EXCLUDED_DECODERS = ConcurrentHashMap.newKeySet();
 
-    private final ExoPlayer player;
+    private final Context context;
     private final CopyOnWriteArrayList<Listener> listeners;
     private final List<TvPlayer.Callback> mTvPlayerCallbacks;
     private final MediaItem mediaItem;
 
+    private ExoPlayer player;
     private CaptionListener captionListener;
+    private Surface surface;
+    private float volume = 1.0f;
     private float playbackSpeed = DEFAULT_PLAYBACK_SPEED;
     private boolean started;
 
     public DemoPlayer(Context context, int videoType, Uri videoUrl) {
-        player = new ExoPlayer.Builder(context).build();
-        player.addListener(this);
+        this.context = context.getApplicationContext();
         listeners = new CopyOnWriteArrayList<>();
         mTvPlayerCallbacks = new CopyOnWriteArrayList<>();
-
-        // Disable text initially.
-        player.setTrackSelectionParameters(
-                player.getTrackSelectionParameters()
-                        .buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                        .build());
 
         MediaItem.Builder itemBuilder = new MediaItem.Builder().setUri(videoUrl);
         switch (videoType) {
@@ -111,6 +118,36 @@ public class DemoPlayer implements Player.Listener, TvPlayer {
                 break;
         }
         mediaItem = itemBuilder.build();
+        player = buildExoPlayer();
+    }
+
+    private ExoPlayer buildExoPlayer() {
+        DefaultRenderersFactory renderersFactory =
+                new DefaultRenderersFactory(context).setEnableDecoderFallback(true);
+        if (!EXCLUDED_DECODERS.isEmpty()) {
+            renderersFactory.setMediaCodecSelector(
+                    (mimeType, requiresSecureDecoder, requiresTunnelingDecoder) -> {
+                        List<MediaCodecInfo> decoders =
+                                MediaCodecSelector.DEFAULT.getDecoderInfos(
+                                        mimeType, requiresSecureDecoder, requiresTunnelingDecoder);
+                        List<MediaCodecInfo> filtered = new ArrayList<>(decoders.size());
+                        for (MediaCodecInfo info : decoders) {
+                            if (!EXCLUDED_DECODERS.contains(info.name)) {
+                                filtered.add(info);
+                            }
+                        }
+                        return filtered.isEmpty() ? decoders : filtered;
+                    });
+        }
+        ExoPlayer exoPlayer = new ExoPlayer.Builder(context, renderersFactory).build();
+        exoPlayer.addListener(this);
+        // Disable text initially.
+        exoPlayer.setTrackSelectionParameters(
+                exoPlayer.getTrackSelectionParameters()
+                        .buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                        .build());
+        return exoPlayer;
     }
 
     public void addListener(Listener listener) {
@@ -155,11 +192,13 @@ public class DemoPlayer implements Player.Listener, TvPlayer {
 
     @Override
     public void setSurface(Surface surface) {
+        this.surface = surface;
         player.setVideoSurface(surface);
     }
 
     @Override
     public void setVolume(float volume) {
+        this.volume = volume;
         player.setVolume(volume);
     }
 
@@ -304,6 +343,27 @@ public class DemoPlayer implements Player.Listener, TvPlayer {
 
     @Override
     public void onPlayerError(@NonNull PlaybackException error) {
+        Throwable cause = error.getCause();
+        if (cause instanceof MediaCodecVideoDecoderException) {
+            MediaCodecInfo codecInfo = ((MediaCodecVideoDecoderException) cause).codecInfo;
+            if (codecInfo != null && EXCLUDED_DECODERS.add(codecInfo.name)) {
+                Log.w(TAG, "Video decoder " + codecInfo.name + " failed, retrying with fallback");
+                long positionMs = Math.max(0, player.getCurrentPosition());
+                boolean playWhenReady = player.getPlayWhenReady();
+                player.removeListener(this);
+                player.release();
+                player = buildExoPlayer();
+                player.setVideoSurface(surface);
+                player.setVolume(volume);
+                if (playbackSpeed != DEFAULT_PLAYBACK_SPEED) {
+                    player.setPlaybackParameters(new PlaybackParameters(playbackSpeed));
+                }
+                player.setMediaItem(mediaItem, positionMs);
+                player.setPlayWhenReady(playWhenReady);
+                player.prepare();
+                return;
+            }
+        }
         for (Listener listener : listeners) {
             listener.onError(error);
         }
