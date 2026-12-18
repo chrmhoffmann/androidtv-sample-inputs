@@ -35,6 +35,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
 import android.os.Message;
 import androidx.annotation.RequiresApi;
 import android.util.Log;
@@ -201,7 +202,7 @@ public abstract class BaseTvInputService extends TvInputService {
             mTvInputManager = (TvInputManager) context.getSystemService(Context.TV_INPUT_SERVICE);
             mLastBlockedRating = null;
             mDbHandler = new Handler(mDbHandlerThread.getLooper());
-            mHandler = new Handler(this);
+            mHandler = new Handler(Looper.getMainLooper(), this);
         }
 
         @Override

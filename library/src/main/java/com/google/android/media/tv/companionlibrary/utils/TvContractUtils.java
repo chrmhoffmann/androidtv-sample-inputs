@@ -20,7 +20,6 @@ import android.content.Context;
 import android.media.tv.TvContentRating;
 import android.media.tv.TvContract;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.SparseArray;
@@ -30,6 +29,8 @@ import java.io.OutputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Static helper methods for working with {@link android.media.tv.TvContract}. */
 public final class TvContractUtils {
@@ -138,28 +139,21 @@ public final class TvContractUtils {
         return ratings.toString();
     }
 
+    private static final ExecutorService LOGO_EXECUTOR = Executors.newCachedThreadPool();
+
     private TvContractUtils() {}
 
-    /** AsyncTask to insert logos. */
-    public static class InsertLogosTask extends AsyncTask<Map<Uri, String>, Void, Void> {
-        private final Context mContext;
-
-        public InsertLogosTask(Context context) {
-            mContext = context;
-        }
-
-        @Override
-        public Void doInBackground(Map<Uri, String>... logosList) {
-            for (Map<Uri, String> logos : logosList) {
-                for (Uri uri : logos.keySet()) {
-                    try {
-                        insertUrl(mContext, uri, new URL(logos.get(uri)));
-                    } catch (MalformedURLException e) {
-                        Log.e(TAG, "Can't load " + logos.get(uri), e);
-                    }
+    /** Inserts channel logos asynchronously on a background thread. */
+    public static void insertLogosAsync(Context context, Map<Uri, String> logos) {
+        final Context appContext = context.getApplicationContext();
+        LOGO_EXECUTOR.execute(() -> {
+            for (Map.Entry<Uri, String> entry : logos.entrySet()) {
+                try {
+                    insertUrl(appContext, entry.getKey(), new URL(entry.getValue()));
+                } catch (MalformedURLException e) {
+                    Log.e(TAG, "Can't load " + entry.getValue(), e);
                 }
             }
-            return null;
-        }
+        });
     }
 }

@@ -25,7 +25,7 @@ import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import androidx.annotation.ColorInt;
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.core.content.ContextCompat;
 import android.util.Log;
 import android.util.Pair;
 import android.view.LayoutInflater;
@@ -122,10 +122,11 @@ public abstract class ChannelSetupFragment extends Fragment implements SyncListe
                     }
                 });
         mSyncStatusChangedReceiver = new SyncStatusBroadcastReceiver(getInputId(), this);
-        LocalBroadcastManager.getInstance(getActivity())
-                .registerReceiver(
-                        mSyncStatusChangedReceiver,
-                        new IntentFilter(EpgSyncJobService.ACTION_SYNC_STATUS_CHANGED));
+        ContextCompat.registerReceiver(
+                getActivity(),
+                mSyncStatusChangedReceiver,
+                new IntentFilter(EpgSyncJobService.ACTION_SYNC_STATUS_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
 
         mChannelScanLayout = view;
         setChannelListVisibility(false);
@@ -142,8 +143,7 @@ public abstract class ChannelSetupFragment extends Fragment implements SyncListe
     @Override
     public void onDestroy() {
         super.onDestroy();
-        LocalBroadcastManager.getInstance(getActivity())
-                .unregisterReceiver(mSyncStatusChangedReceiver);
+        getActivity().unregisterReceiver(mSyncStatusChangedReceiver);
     }
 
     /**

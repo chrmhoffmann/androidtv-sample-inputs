@@ -23,12 +23,11 @@ import android.database.Cursor;
 import android.media.tv.TvContract;
 import android.media.tv.TvContract.Channels;
 import android.net.Uri;
-import android.os.AsyncTask;
 import androidx.annotation.NonNull;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.LongSparseArray;
-import com.google.android.media.tv.companionlibrary.utils.TvContractUtils.InsertLogosTask;
+import com.google.android.media.tv.companionlibrary.utils.TvContractUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -125,7 +124,7 @@ public final class ModelUtils {
             }
         }
         if (!logos.isEmpty()) {
-            new InsertLogosTask(context).executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, logos);
+            TvContractUtils.insertLogosAsync(context, logos);
         }
 
         // Deletes channels which don't exist in the new feed.

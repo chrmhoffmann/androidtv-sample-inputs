@@ -25,7 +25,7 @@ import android.os.Bundle;
 import androidx.leanback.app.GuidedStepFragment;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import androidx.leanback.widget.GuidedAction;
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.core.content.ContextCompat;
 import android.util.Log;
 import android.util.Pair;
 import android.widget.ProgressBar;
@@ -43,7 +43,10 @@ import com.google.android.media.tv.companionlibrary.R;
  * A guided step for scanning TV Input Service channels using a {@link EpgSyncJobService}.
  *
  * <p>The EpgSyncJobService is started during onStart().
+ *
+ * @deprecated Use {@link ChannelSetupStepSupportFragment} instead.
  */
+@Deprecated
 public abstract class ChannelSetupStepFragment<J extends EpgSyncJobService>
         extends GuidedStepFragment implements SyncListener {
     private static final String TAG = "ChannelSetupStep";
@@ -96,10 +99,11 @@ public abstract class ChannelSetupStepFragment<J extends EpgSyncJobService>
             progressBar.setIndeterminate(true);
         }
         mSyncStatusChangedReceiver = new SyncStatusBroadcastReceiver(mInputId, this);
-        LocalBroadcastManager.getInstance(getActivity())
-                .registerReceiver(
-                        mSyncStatusChangedReceiver,
-                        new IntentFilter(EpgSyncJobService.ACTION_SYNC_STATUS_CHANGED));
+        ContextCompat.registerReceiver(
+                getActivity(),
+                mSyncStatusChangedReceiver,
+                new IntentFilter(EpgSyncJobService.ACTION_SYNC_STATUS_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
         startScan();
     }
 

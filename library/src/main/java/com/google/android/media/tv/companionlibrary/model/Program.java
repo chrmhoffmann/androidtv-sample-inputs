@@ -363,17 +363,17 @@ public final class Program implements Comparable<Program> {
             values.put(TvContract.Programs.COLUMN_SEASON_DISPLAY_NUMBER, mSeasonNumber);
         } else if (!TextUtils.isEmpty(mSeasonNumber)
                 && Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-            values.put(TvContract.Programs.COLUMN_SEASON_NUMBER, Integer.parseInt(mSeasonNumber));
+            values.put(getLegacySeasonNumberColumn(), Integer.parseInt(mSeasonNumber));
         } else {
-            values.putNull(TvContract.Programs.COLUMN_SEASON_NUMBER);
+            values.putNull(getLegacySeasonNumberColumn());
         }
         if (!TextUtils.isEmpty(mEpisodeNumber) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             values.put(TvContract.Programs.COLUMN_EPISODE_DISPLAY_NUMBER, mEpisodeNumber);
         } else if (!TextUtils.isEmpty(mEpisodeNumber)
                 && Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-            values.put(TvContract.Programs.COLUMN_EPISODE_NUMBER, Integer.parseInt(mEpisodeNumber));
+            values.put(getLegacyEpisodeNumberColumn(), Integer.parseInt(mEpisodeNumber));
         } else {
-            values.putNull(TvContract.Programs.COLUMN_EPISODE_NUMBER);
+            values.putNull(getLegacyEpisodeNumberColumn());
         }
         if (!TextUtils.isEmpty(mDescription)) {
             values.put(TvContract.Programs.COLUMN_SHORT_DESCRIPTION, mDescription);
@@ -557,6 +557,16 @@ public final class Program implements Comparable<Program> {
         return builder.build();
     }
 
+    @SuppressWarnings("deprecation")
+    private static String getLegacySeasonNumberColumn() {
+        return TvContract.Programs.COLUMN_SEASON_NUMBER;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String getLegacyEpisodeNumberColumn() {
+        return TvContract.Programs.COLUMN_EPISODE_NUMBER;
+    }
+
     private static String[] getProjection() {
         String[] baseColumns =
                 new String[] {
@@ -566,10 +576,10 @@ public final class Program implements Comparable<Program> {
                     TvContract.Programs.COLUMN_EPISODE_TITLE,
                     (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
                             ? TvContract.Programs.COLUMN_SEASON_DISPLAY_NUMBER
-                            : TvContract.Programs.COLUMN_SEASON_NUMBER,
+                            : getLegacySeasonNumberColumn(),
                     (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
                             ? TvContract.Programs.COLUMN_EPISODE_DISPLAY_NUMBER
-                            : TvContract.Programs.COLUMN_EPISODE_NUMBER,
+                            : getLegacyEpisodeNumberColumn(),
                     TvContract.Programs.COLUMN_SHORT_DESCRIPTION,
                     TvContract.Programs.COLUMN_LONG_DESCRIPTION,
                     TvContract.Programs.COLUMN_POSTER_ART_URI,

@@ -25,7 +25,7 @@ import android.os.Bundle;
 import androidx.leanback.app.GuidedStepSupportFragment;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import androidx.leanback.widget.GuidedAction;
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.core.content.ContextCompat;
 import android.util.Log;
 import android.util.Pair;
 import android.widget.ProgressBar;
@@ -96,18 +96,18 @@ public abstract class ChannelSetupStepSupportFragment<J extends EpgSyncJobServic
             progressBar.setIndeterminate(true);
         }
         mSyncStatusChangedReceiver = new SyncStatusBroadcastReceiver(mInputId, this);
-        LocalBroadcastManager.getInstance(getActivity())
-                .registerReceiver(
-                        mSyncStatusChangedReceiver,
-                        new IntentFilter(EpgSyncJobService.ACTION_SYNC_STATUS_CHANGED));
+        ContextCompat.registerReceiver(
+                requireContext(),
+                mSyncStatusChangedReceiver,
+                new IntentFilter(EpgSyncJobService.ACTION_SYNC_STATUS_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
         startScan();
     }
 
     @Override
     public void onStop() {
         super.onStop();
-        LocalBroadcastManager.getInstance(getActivity())
-            .unregisterReceiver(mSyncStatusChangedReceiver);
+        requireContext().unregisterReceiver(mSyncStatusChangedReceiver);
     }
 
     private void startScan() {

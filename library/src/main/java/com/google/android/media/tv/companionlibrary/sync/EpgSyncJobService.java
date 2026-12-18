@@ -30,12 +30,12 @@ import android.content.SharedPreferences;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PersistableBundle;
 import android.os.RemoteException;
 import androidx.annotation.VisibleForTesting;
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import android.util.Log;
 import android.util.LongSparseArray;
 import android.util.SparseArray;
@@ -48,6 +48,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Service to handle callbacks from JobScheduler. This service will be called by the system to
@@ -199,13 +201,13 @@ public abstract class EpgSyncJobService extends JobService {
         }
         // Broadcast status
         Intent intent = createSyncStartedIntent(params.getExtras().getString(BUNDLE_KEY_INPUT_ID));
-        LocalBroadcastManager.getInstance(mContext).sendBroadcast(intent);
+        sendLocalBroadcast(mContext, intent);
 
         EpgSyncTask epgSyncTask = new EpgSyncTask(params);
         synchronized (mTaskArray) {
             mTaskArray.put(params.getJobId(), epgSyncTask);
         }
-        // Run the task on a single threaded custom executor in order not to block the AsyncTasks
+        // Run the task on a single threaded custom executor in order not to block tasks
         // running on application side.
         epgSyncTask.executeOnExecutor(SINGLE_THREAD_EXECUTOR);
         return true;
@@ -380,16 +382,47 @@ public abstract class EpgSyncJobService extends JobService {
         jobScheduler.cancelAll();
     }
 
+    private static void sendLocalBroadcast(Context context, Intent intent) {
+        intent.setPackage(context.getPackageName());
+        context.sendBroadcast(intent);
+    }
+
     /** @hide */
-    public class EpgSyncTask extends AsyncTask<Void, Void, Void> {
+    public class EpgSyncTask implements Runnable {
         private final JobParameters params;
+        private final AtomicBoolean mCancelled = new AtomicBoolean(false);
+        private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+        private Future<?> mFuture;
         private String mInputId;
 
         public EpgSyncTask(JobParameters params) {
             this.params = params;
         }
 
+        public void executeOnExecutor(ExecutorService executor) {
+            mFuture = executor.submit(this);
+        }
+
+        public void cancel(boolean mayInterruptIfRunning) {
+            mCancelled.set(true);
+            if (mFuture != null) {
+                mFuture.cancel(mayInterruptIfRunning);
+            }
+        }
+
+        public boolean isCancelled() {
+            return mCancelled.get() || Thread.currentThread().isInterrupted();
+        }
+
         @Override
+        public void run() {
+            try {
+                doInBackground();
+            } finally {
+                mMainHandler.post(() -> finishEpgSync(params));
+            }
+        }
+
         public Void doInBackground(Void... voids) {
             PersistableBundle extras = params.getExtras();
             mInputId = extras.getString(BUNDLE_KEY_INPUT_ID);
@@ -482,7 +515,7 @@ public abstract class EpgSyncJobService extends JobService {
                                 channelMap.size(),
                                 channelMap.valueAt(i).getDisplayName(),
                                 channelMap.valueAt(i).getDisplayNumber());
-                LocalBroadcastManager.getInstance(mContext).sendBroadcast(intent);
+                sendLocalBroadcast(mContext, intent);
             }
             Log.i(
                     TAG,
@@ -498,16 +531,6 @@ public abstract class EpgSyncJobService extends JobService {
             return null;
         }
 
-        @Override
-        public void onPostExecute(Void success) {
-            finishEpgSync(params);
-        }
-
-        @Override
-        public void onCancelled(Void ignore) {
-            finishEpgSync(params);
-        }
-
         private void finishEpgSync(JobParameters jobParams) {
             if (DEBUG) {
                 Log.d(TAG, "taskFinished(" + jobParams.getJobId() + ")");
@@ -519,12 +542,12 @@ public abstract class EpgSyncJobService extends JobService {
             }
             Intent intent =
                     createSyncFinishedIntent(jobParams.getExtras().getString(BUNDLE_KEY_INPUT_ID));
-            LocalBroadcastManager.getInstance(mContext).sendBroadcast(intent);
+            sendLocalBroadcast(mContext, intent);
         }
 
         private void broadcastError(int reason) {
             Intent intent = createSyncErrorIntent(mInputId, reason);
-            LocalBroadcastManager.getInstance(mContext).sendBroadcast(intent);
+            sendLocalBroadcast(mContext, intent);
         }
 
         /**
