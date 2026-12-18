@@ -19,7 +19,7 @@ import static com.google.android.media.tv.companionlibrary.sync.EpgSyncJobServic
 
 import android.app.Activity;
 import android.net.Uri;
-import android.support.v17.leanback.widget.GuidedAction;
+import androidx.leanback.widget.GuidedAction;
 import android.util.Pair;
 import android.widget.ProgressBar;
 import com.google.android.media.tv.companionlibrary.BuildConfig;
