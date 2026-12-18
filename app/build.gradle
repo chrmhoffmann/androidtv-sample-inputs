@@ -19,8 +19,28 @@ android {
         targetCompatibility JavaVersion.VERSION_11
     }
 
+    signingConfigs {
+        release {
+            if (rootProject.file('release.properties').exists()) {
+                Properties releaseProps = new Properties()
+                releaseProps.load(new FileInputStream(rootProject.file('release.properties')))
+
+                storeFile = file(releaseProps['keystore'])
+                keyAlias = releaseProps['alias']
+                storePassword = releaseProps['storePass']
+                keyPassword = releaseProps['pass']
+                if (releaseProps['storeType']) {
+                    storeType = releaseProps['storeType']
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (rootProject.file('release.properties').exists()) {
+                signingConfig = signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.txt'
         }
