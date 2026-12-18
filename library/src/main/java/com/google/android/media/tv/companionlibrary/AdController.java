@@ -17,18 +17,20 @@
 package com.google.android.media.tv.companionlibrary;
 
 import android.content.Context;
-import android.support.annotation.NonNull;
 import android.util.Log;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import androidx.annotation.NonNull;
 import com.google.ads.interactivemedia.v3.api.AdDisplayContainer;
 import com.google.ads.interactivemedia.v3.api.AdErrorEvent;
 import com.google.ads.interactivemedia.v3.api.AdEvent;
+import com.google.ads.interactivemedia.v3.api.AdPodInfo;
 import com.google.ads.interactivemedia.v3.api.AdsLoader;
 import com.google.ads.interactivemedia.v3.api.AdsManager;
 import com.google.ads.interactivemedia.v3.api.AdsManagerLoadedEvent;
 import com.google.ads.interactivemedia.v3.api.AdsRequest;
 import com.google.ads.interactivemedia.v3.api.ImaSdkFactory;
+import com.google.ads.interactivemedia.v3.api.player.AdMediaInfo;
 import com.google.ads.interactivemedia.v3.api.player.VideoAdPlayer;
 import com.google.ads.interactivemedia.v3.api.player.VideoProgressUpdate;
 import java.util.ArrayList;
@@ -95,13 +97,15 @@ public class AdController
     private AdControllerCallback mAdControllerCallback;
 
     public AdController(Context context) {
-        // Create an AdsLoader.
         mSdkFactory = ImaSdkFactory.getInstance();
-        mAdsLoader = mSdkFactory.createAdsLoader(context);
+        mStubViewGroup = new FrameLayout(context);
+        mAdDisplayContainer =
+                ImaSdkFactory.createAdDisplayContainer(mStubViewGroup, new VideoAdPlayerImpl());
+        mAdsLoader =
+                mSdkFactory.createAdsLoader(
+                        context, mSdkFactory.createImaSdkSettings(), mAdDisplayContainer);
         mAdsLoader.addAdErrorListener(this);
         mAdsLoader.addAdsLoadedListener(this);
-
-        mStubViewGroup = new FrameLayout(context);
     }
 
     /**
@@ -113,14 +117,9 @@ public class AdController
             @NonNull String adRequestUrl, @NonNull AdControllerCallback adControllerCallback) {
         mAdControllerCallback = adControllerCallback;
 
-        mAdDisplayContainer = mSdkFactory.createAdDisplayContainer();
-        mAdDisplayContainer.setPlayer(new VideoAdPlayerImpl());
-        mAdDisplayContainer.setAdContainer(mStubViewGroup);
-
         // Create the ads request.
         AdsRequest request = mSdkFactory.createAdsRequest();
         request.setAdTagUrl(adRequestUrl);
-        request.setAdDisplayContainer(mAdDisplayContainer);
 
         // Request the ad. After the ad is loaded, onAdsManagerLoaded() will be called.
         mAdsLoader.requestAds(request);
@@ -141,7 +140,9 @@ public class AdController
     @Override
     public void onAdError(AdErrorEvent adErrorEvent) {
         Log.e(TAG, adErrorEvent.getError().getMessage());
-        mAdControllerCallback.onAdError();
+        if (mAdControllerCallback != null) {
+            mAdControllerCallback.onAdError();
+        }
         release();
     }
 
@@ -164,19 +165,14 @@ public class AdController
         if (DEBUG) {
             Log.d(TAG, "Event: " + adEvent.getType());
         }
-        // These are the suggested event types to handle. For full list of all ad event types,
-        // see the documentation for AdEvent.AdEventType.
         switch (adEvent.getType()) {
             case LOADED:
-                // AdEventType.LOADED will be fired when ads are ready to be played.
-                // AdsManager.start() begins ad playback. This method is ignored for VMAP or ad
-                // rules playlists, as the SDK will automatically start executing the playlist.
                 mAdsManager.start();
                 break;
             case COMPLETED:
-                // AdEventType.COMPLETED is fire when ad is completed, but before the fire of
-                // AdEventType.CONTENT_RESUME_REQUESTED.
-                mAdControllerCallback.onAdCompleted();
+                if (mAdControllerCallback != null) {
+                    mAdControllerCallback.onAdCompleted();
+                }
                 release();
                 break;
             default:
@@ -185,7 +181,7 @@ public class AdController
     }
 
     private class VideoAdPlayerImpl extends TvPlayer.Callback implements VideoAdPlayer {
-        String mAdVideoUrl;
+        AdMediaInfo mCurrentAdMediaInfo;
         TvPlayer mTvPlayer;
         List<VideoAdPlayerCallback> mAdCallbacks;
 
@@ -194,39 +190,48 @@ public class AdController
         }
 
         @Override
-        public void loadAd(String adVideoUrl) {
-            mAdVideoUrl = adVideoUrl;
+        public void loadAd(@NonNull AdMediaInfo adMediaInfo, @NonNull AdPodInfo adPodInfo) {
+            mCurrentAdMediaInfo = adMediaInfo;
         }
 
         @Override
-        public void playAd() {
-            mTvPlayer = mAdControllerCallback.onAdReadyToPlay(mAdVideoUrl);
-            mTvPlayer.registerCallback(this);
-            mTvPlayer.play();
+        public void playAd(@NonNull AdMediaInfo adMediaInfo) {
+            mCurrentAdMediaInfo = adMediaInfo;
+            if (mAdControllerCallback != null) {
+                mTvPlayer = mAdControllerCallback.onAdReadyToPlay(adMediaInfo.getUrl());
+                mTvPlayer.registerCallback(this);
+                mTvPlayer.play();
+            }
         }
 
         @Override
-        public void stopAd() {
+        public void stopAd(@NonNull AdMediaInfo adMediaInfo) {
             // Do nothing.
         }
 
         @Override
-        public void pauseAd() {
+        public void pauseAd(@NonNull AdMediaInfo adMediaInfo) {
             // Do nothing.
         }
 
         @Override
-        public void resumeAd() {
+        public void release() {
             // Do nothing.
         }
 
         @Override
-        public void addCallback(VideoAdPlayer.VideoAdPlayerCallback videoAdPlayerCallback) {
+        public int getVolume() {
+            return 100;
+        }
+
+        @Override
+        public void addCallback(@NonNull VideoAdPlayer.VideoAdPlayerCallback videoAdPlayerCallback) {
             mAdCallbacks.add(videoAdPlayerCallback);
         }
 
         @Override
-        public void removeCallback(VideoAdPlayer.VideoAdPlayerCallback videoAdPlayerCallback) {
+        public void removeCallback(
+                @NonNull VideoAdPlayer.VideoAdPlayerCallback videoAdPlayerCallback) {
             mAdCallbacks.remove(videoAdPlayerCallback);
         }
 
@@ -240,36 +245,46 @@ public class AdController
 
         @Override
         public void onStarted() {
-            for (VideoAdPlayerCallback callback : mAdCallbacks) {
-                callback.onPlay();
+            if (mCurrentAdMediaInfo != null) {
+                for (VideoAdPlayerCallback callback : mAdCallbacks) {
+                    callback.onPlay(mCurrentAdMediaInfo);
+                }
             }
         }
 
         @Override
         public void onCompleted() {
-            for (VideoAdPlayerCallback callback : mAdCallbacks) {
-                callback.onEnded();
+            if (mCurrentAdMediaInfo != null) {
+                for (VideoAdPlayerCallback callback : mAdCallbacks) {
+                    callback.onEnded(mCurrentAdMediaInfo);
+                }
             }
         }
 
         @Override
         public void onError(Exception error) {
-            for (VideoAdPlayerCallback callback : mAdCallbacks) {
-                callback.onError();
+            if (mCurrentAdMediaInfo != null) {
+                for (VideoAdPlayerCallback callback : mAdCallbacks) {
+                    callback.onError(mCurrentAdMediaInfo);
+                }
             }
         }
 
         @Override
         public void onPaused() {
-            for (VideoAdPlayerCallback callback : mAdCallbacks) {
-                callback.onPause();
+            if (mCurrentAdMediaInfo != null) {
+                for (VideoAdPlayerCallback callback : mAdCallbacks) {
+                    callback.onPause(mCurrentAdMediaInfo);
+                }
             }
         }
 
         @Override
         public void onResumed() {
-            for (VideoAdPlayerCallback callback : mAdCallbacks) {
-                callback.onResume();
+            if (mCurrentAdMediaInfo != null) {
+                for (VideoAdPlayerCallback callback : mAdCallbacks) {
+                    callback.onResume(mCurrentAdMediaInfo);
+                }
             }
         }
     }
