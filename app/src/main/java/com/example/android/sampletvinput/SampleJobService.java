@@ -18,7 +18,7 @@ package com.example.android.sampletvinput;
 import android.media.tv.TvContract;
 import android.net.Uri;
 import com.example.android.sampletvinput.rich.RichFeedUtil;
-import com.google.android.exoplayer.util.Util;
+import com.google.android.media.tv.companionlibrary.utils.TvContractUtils;
 import com.google.android.media.tv.companionlibrary.ads.EpgSyncWithAdsJobService;
 import com.google.android.media.tv.companionlibrary.model.Advertisement;
 import com.google.android.media.tv.companionlibrary.model.Channel;
@@ -119,7 +119,7 @@ public class SampleJobService extends EpgSyncWithAdsJobService {
             // Programatically add channel
             List<Program> programsTears = new ArrayList<>();
             InternalProviderData internalProviderData = new InternalProviderData();
-            internalProviderData.setVideoType(Util.TYPE_DASH);
+            internalProviderData.setVideoType(TvContractUtils.SOURCE_TYPE_MPEG_DASH);
             internalProviderData.setVideoUrl(TEARS_OF_STEEL_SOURCE);
             internalProviderData.setAds(programAdList);
             programsTears.add(new Program.Builder()

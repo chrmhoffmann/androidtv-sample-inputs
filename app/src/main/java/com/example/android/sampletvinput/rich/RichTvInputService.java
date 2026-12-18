@@ -27,23 +27,22 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.support.annotation.Nullable;
-import android.support.annotation.RequiresApi;
+import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import android.util.Log;
 import android.view.Display;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.CaptioningManager;
+import androidx.media3.common.Format;
+import androidx.media3.common.Player;
+import androidx.media3.common.text.Cue;
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.SubtitleView;
 import com.example.android.sampletvinput.R;
 import com.example.android.sampletvinput.SampleJobService;
 import com.example.android.sampletvinput.player.DemoPlayer;
-import com.example.android.sampletvinput.player.RendererBuilderFactory;
-import com.google.android.exoplayer.ExoPlayer;
-import com.google.android.exoplayer.MediaFormat;
-import com.google.android.exoplayer.text.CaptionStyleCompat;
-import com.google.android.exoplayer.text.Cue;
-import com.google.android.exoplayer.text.SubtitleLayout;
 import com.google.android.media.tv.companionlibrary.BaseTvInputService;
 import com.google.android.media.tv.companionlibrary.TvPlayer;
 import com.google.android.media.tv.companionlibrary.model.Advertisement;
@@ -115,7 +114,7 @@ public class RichTvInputService extends BaseTvInputService {
         private static final String UNKNOWN_LANGUAGE = "und";
 
         private int mSelectedSubtitleTrackIndex;
-        private SubtitleLayout mSubtitleView;
+        private SubtitleView mSubtitleView;
         private DemoPlayer mPlayer;
         private boolean mCaptionEnabled;
         private String mInputId;
@@ -131,7 +130,7 @@ public class RichTvInputService extends BaseTvInputService {
         @Override
         public View onCreateOverlayView() {
             LayoutInflater inflater = (LayoutInflater) getSystemService(LAYOUT_INFLATER_SERVICE);
-            mSubtitleView = (SubtitleLayout) inflater.inflate(R.layout.subtitleview, null);
+            mSubtitleView = (SubtitleView) inflater.inflate(R.layout.subtitleview, null);
 
             // Configure the subtitle view.
             CaptionStyleCompat captionStyle;
@@ -159,24 +158,27 @@ public class RichTvInputService extends BaseTvInputService {
             for (int trackType : trackTypes) {
                 int count = mPlayer.getTrackCount(trackType);
                 for (int i = 0; i < count; i++) {
-                    MediaFormat format = mPlayer.getTrackFormat(trackType, i);
+                    Format format = mPlayer.getTrackFormat(trackType, i);
+                    if (format == null) {
+                        continue;
+                    }
                     trackId = getTrackId(trackType, i);
                     TvTrackInfo.Builder builder = new TvTrackInfo.Builder(trackType, trackId);
 
                     if (trackType == DemoPlayer.TYPE_VIDEO) {
-                        if (format.maxWidth != MediaFormat.NO_VALUE) {
-                            builder.setVideoWidth(format.maxWidth);
-                        } else if (format.width != MediaFormat.NO_VALUE) {
+                        if (format.width != Format.NO_VALUE) {
                             builder.setVideoWidth(format.width);
                         }
-                        if (format.maxHeight != MediaFormat.NO_VALUE) {
-                            builder.setVideoHeight(format.maxHeight);
-                        } else if (format.height != MediaFormat.NO_VALUE) {
+                        if (format.height != Format.NO_VALUE) {
                             builder.setVideoHeight(format.height);
                         }
                     } else if (trackType == DemoPlayer.TYPE_AUDIO) {
-                        builder.setAudioChannelCount(format.channelCount);
-                        builder.setAudioSampleRate(format.sampleRate);
+                        if (format.channelCount != Format.NO_VALUE) {
+                            builder.setAudioChannelCount(format.channelCount);
+                        }
+                        if (format.sampleRate != Format.NO_VALUE) {
+                            builder.setAudioSampleRate(format.sampleRate);
+                        }
                         if (format.language != null && !UNKNOWN_LANGUAGE.equals(format.language)) {
                             // TvInputInfo expects {@code null} for unknown language.
                             builder.setLanguage(format.language);
@@ -250,8 +252,7 @@ public class RichTvInputService extends BaseTvInputService {
 
         private void createPlayer(int videoType, Uri videoUrl) {
             releasePlayer();
-            mPlayer = new DemoPlayer(RendererBuilderFactory.createRendererBuilder(
-                    mContext, videoType, videoUrl));
+            mPlayer = new DemoPlayer(mContext, videoType, videoUrl);
             mPlayer.addListener(this);
             mPlayer.setCaptionListener(this);
             mPlayer.prepare();
@@ -329,7 +330,7 @@ public class RichTvInputService extends BaseTvInputService {
                 return;
             }
 
-            if (playWhenReady && playbackState == ExoPlayer.STATE_READY) {
+            if (playWhenReady && playbackState == Player.STATE_READY) {
                 notifyTracksChanged(getAllTracks());
                 String audioId = getTrackId(TvTrackInfo.TYPE_AUDIO,
                         mPlayer.getSelectedTrack(TvTrackInfo.TYPE_AUDIO));
@@ -344,7 +345,7 @@ public class RichTvInputService extends BaseTvInputService {
                 notifyVideoAvailable();
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
                     Math.abs(mPlayer.getPlaybackSpeed() - 1) < 0.1 &&
-                    playWhenReady && playbackState == ExoPlayer.STATE_BUFFERING) {
+                    playWhenReady && playbackState == Player.STATE_BUFFERING) {
                 notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_BUFFERING);
             }
         }
