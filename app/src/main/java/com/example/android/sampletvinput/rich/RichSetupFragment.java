@@ -22,13 +22,13 @@ import androidx.annotation.NonNull;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import com.example.android.sampletvinput.R;
 import com.example.android.sampletvinput.SampleJobService;
-import com.google.android.media.tv.companionlibrary.setup.ChannelSetupStepFragment;
+import com.google.android.media.tv.companionlibrary.setup.ChannelSetupStepSupportFragment;
 
 /**
  * Fragment which shows a sample UI for registering channels and setting up SampleJobService to
  * provide program information in the background.
  */
-public class RichSetupFragment extends ChannelSetupStepFragment<SampleJobService> {
+public class RichSetupFragment extends ChannelSetupStepSupportFragment<SampleJobService> {
 
     private String mInputId = null;
 

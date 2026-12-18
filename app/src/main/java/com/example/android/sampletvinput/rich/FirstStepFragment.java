@@ -19,14 +19,14 @@ import android.app.Activity;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
-import androidx.leanback.app.GuidedStepFragment;
+import androidx.leanback.app.GuidedStepSupportFragment;
 import androidx.leanback.widget.GuidanceStylist.Guidance;
 import androidx.leanback.widget.GuidedAction;
 import com.example.android.sampletvinput.R;
 import java.util.List;
 
 /** Introduction step in the input setup flow. */
-public class FirstStepFragment extends GuidedStepFragment {
+public class FirstStepFragment extends GuidedStepSupportFragment {
 
     @Override
     @NonNull
@@ -57,10 +57,10 @@ public class FirstStepFragment extends GuidedStepFragment {
     @Override
     public void onGuidedActionClicked(GuidedAction action) {
         if (action.getId() == GuidedAction.ACTION_ID_NEXT) {
-            GuidedStepFragment.add(getFragmentManager(), new RichSetupFragment());
+            GuidedStepSupportFragment.add(getParentFragmentManager(), new RichSetupFragment());
         } else if (action.getId() == GuidedAction.ACTION_ID_CANCEL) {
-            getActivity().setResult(Activity.RESULT_CANCELED);
-            getActivity().finishAfterTransition();
+            requireActivity().setResult(Activity.RESULT_CANCELED);
+            requireActivity().finishAfterTransition();
         }
     }
 }

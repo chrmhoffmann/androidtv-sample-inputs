@@ -16,11 +16,11 @@
 
 package com.example.android.sampletvinput.rich;
 
-import android.app.Activity;
 import android.os.Bundle;
+import androidx.fragment.app.FragmentActivity;
 import com.example.android.sampletvinput.R;
 
-public class RichAppLinkDetailsActivity extends Activity {
+public class RichAppLinkDetailsActivity extends FragmentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

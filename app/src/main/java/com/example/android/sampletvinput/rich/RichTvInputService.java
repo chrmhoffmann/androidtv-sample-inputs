@@ -19,6 +19,7 @@ package com.example.android.sampletvinput.rich;
 import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.media.tv.TvContentRating;
 import android.media.tv.TvInputManager;
 import android.media.tv.TvInputService;
@@ -316,12 +317,26 @@ public class RichTvInputService extends BaseTvInputService {
         }
 
         private float getCaptionFontSize() {
-            Display display = ((WindowManager) getSystemService(Context.WINDOW_SERVICE))
-                    .getDefaultDisplay();
+            WindowManager windowManager =
+                    (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            int minDimension;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Rect bounds = windowManager.getCurrentWindowMetrics().getBounds();
+                minDimension = Math.min(bounds.width(), bounds.height());
+            } else {
+                Point displaySize = getLegacyDisplaySize(windowManager);
+                minDimension = Math.min(displaySize.x, displaySize.y);
+            }
+            return Math.max(getResources().getDimension(R.dimen.subtitle_minimum_font_size),
+                    CAPTION_LINE_HEIGHT_RATIO * minDimension);
+        }
+
+        @SuppressWarnings("deprecation")
+        private Point getLegacyDisplaySize(WindowManager windowManager) {
+            Display display = windowManager.getDefaultDisplay();
             Point displaySize = new Point();
             display.getSize(displaySize);
-            return Math.max(getResources().getDimension(R.dimen.subtitle_minimum_font_size),
-                    CAPTION_LINE_HEIGHT_RATIO * Math.min(displaySize.x, displaySize.y));
+            return displaySize;
         }
 
         @Override

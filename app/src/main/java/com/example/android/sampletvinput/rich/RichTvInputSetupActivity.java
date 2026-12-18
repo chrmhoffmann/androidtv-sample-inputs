@@ -16,17 +16,18 @@
 
 package com.example.android.sampletvinput.rich;
 
-import android.app.Activity;
 import android.os.Bundle;
-import androidx.leanback.app.GuidedStepFragment;
+import androidx.fragment.app.FragmentActivity;
+import androidx.leanback.app.GuidedStepSupportFragment;
 
 /** The setup activity for demonstrating {@link RichTvInputService}. */
-public class RichTvInputSetupActivity extends Activity {
+public class RichTvInputSetupActivity extends FragmentActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (null == savedInstanceState) {
-            GuidedStepFragment.addAsRoot(this, new FirstStepFragment(), android.R.id.content);
+            GuidedStepSupportFragment.addAsRoot(
+                    this, new FirstStepFragment(), android.R.id.content);
         }
     }
 }

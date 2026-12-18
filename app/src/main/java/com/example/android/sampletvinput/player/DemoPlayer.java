@@ -318,7 +318,7 @@ public class DemoPlayer implements Player.Listener, TvPlayer {
             listener.onVideoSizeChanged(
                     videoSize.width,
                     videoSize.height,
-                    videoSize.unappliedRotationDegrees,
+                    0,
                     videoSize.pixelWidthHeightRatio);
         }
     }

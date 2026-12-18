@@ -20,32 +20,31 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
-import androidx.leanback.app.DetailsFragment;
+import androidx.core.content.ContextCompat;
+import androidx.leanback.app.DetailsSupportFragment;
 import androidx.leanback.widget.AbstractDetailsDescriptionPresenter;
 import androidx.leanback.widget.Action;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.ClassPresenterSelector;
 import androidx.leanback.widget.DetailsOverviewRow;
-import androidx.leanback.widget.DetailsOverviewRowPresenter;
+import androidx.leanback.widget.FullWidthDetailsOverviewRowPresenter;
 import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.OnActionClickedListener;
-import androidx.core.content.ContextCompat;
 import com.example.android.sampletvinput.R;
 
 /**
  * Fragment that shows a simple details fragment UI.
  */
-public class RichAppLinkDetailsFragment extends DetailsFragment {
+public class RichAppLinkDetailsFragment extends DetailsSupportFragment {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        final String displayNumber = getActivity().getIntent().getStringExtra(
+        final String displayNumber = requireActivity().getIntent().getStringExtra(
                 RichFeedUtil.EXTRA_DISPLAY_NUMBER);
 
-        DetailsOverviewRowPresenter dorPresenter = new DetailsOverviewRowPresenter(
-                new DetailsDescriptionPresenter());
-        dorPresenter.setSharedElementEnterTransition(getActivity(), "RichAppLinkDetailsFragment");
+        FullWidthDetailsOverviewRowPresenter dorPresenter =
+                new FullWidthDetailsOverviewRowPresenter(new DetailsDescriptionPresenter());
 
         DetailsOverviewRow row = new DetailsOverviewRow(displayNumber);
         Resources res = getResources();
@@ -55,22 +54,21 @@ public class RichAppLinkDetailsFragment extends DetailsFragment {
                 (bitmap.getWidth() - length) / 2,
                 (bitmap.getHeight() - length) / 2,
                 length, length);
-        row.setImageBitmap(getActivity(), croppedBitmap);
+        row.setImageBitmap(requireActivity(), croppedBitmap);
 
-        Action action1 = new Action(0, res.getString(R.string.details_fragment_action_1));
-        Action action2 = new Action(1, res.getString(R.string.details_fragment_action_2));
-        row.addAction(action1);
-        row.addAction(action2);
+        ArrayObjectAdapter actionsAdapter = new ArrayObjectAdapter();
+        actionsAdapter.add(new Action(0, res.getString(R.string.details_fragment_action_1)));
+        actionsAdapter.add(new Action(1, res.getString(R.string.details_fragment_action_2)));
+        row.setActionsAdapter(actionsAdapter);
 
         ClassPresenterSelector presenterSelector = new ClassPresenterSelector();
-        dorPresenter.setBackgroundColor(ContextCompat.getColor(getActivity(),
+        dorPresenter.setBackgroundColor(ContextCompat.getColor(requireContext(),
                 R.color.detail_background));
-        dorPresenter.setStyleLarge(true);
 
         dorPresenter.setOnActionClickedListener(new OnActionClickedListener() {
             @Override
             public void onActionClicked(Action action) {
-                getActivity().finish();
+                requireActivity().finish();
             }
         });
 
