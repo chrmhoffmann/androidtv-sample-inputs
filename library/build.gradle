@@ -1,145 +1,52 @@
 plugins {
-    id "com.jfrog.bintray" version "1.7"
+    id 'com.android.library'
 }
 
-apply plugin: 'com.android.library'
-apply plugin: 'maven-publish'
-
 android {
-    compileSdkVersion 27
+    namespace = 'com.google.android.media.tv.companionlibrary'
+    compileSdk = 36
 
     defaultConfig {
-        minSdkVersion 21
-        targetSdkVersion 27
-        versionCode 1
-        versionName "1.0"
-        testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
+        minSdk = 21
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
     buildTypes {
         release {
             minifyEnabled false
         }
     }
 
-    packagingOptions {
-        exclude 'error_prone/Annotations.gwt.xml'
-        exclude 'third_party/java_src/error_prone/project/annotations/Annotations.gwt.xml'
-        exclude 'third_party/java_src/error_prone/project/annotations/Google_internal.gwt.xml'
-        exclude 'jsr305_annotations/Jsr305_annotations.gwt.xml'
+    packaging {
+        resources {
+            excludes += [
+                'error_prone/Annotations.gwt.xml',
+                'third_party/java_src/error_prone/project/annotations/Annotations.gwt.xml',
+                'third_party/java_src/error_prone/project/annotations/Google_internal.gwt.xml',
+                'jsr305_annotations/Jsr305_annotations.gwt.xml'
+            ]
+        }
     }
-}
-
-configurations {
-    doclava
-}
-
-ext {
-    appCompatVersion = '27.1.1'
-    playServicesVersion = '12.0.0'
-    supportTestVersion = '1.0.1'
 }
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
-    implementation "com.android.support:appcompat-v7:$appCompatVersion"
-    implementation "com.android.support:leanback-v17:$appCompatVersion"
-    implementation 'com.google.ads.interactivemedia.v3:interactivemedia:3.2.1'
-    implementation "com.google.android.gms:play-services-ads:$playServicesVersion"
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.leanback:leanback:1.0.0'
+    implementation 'com.google.ads.interactivemedia.v3:interactivemedia:3.36.0'
+    implementation 'com.google.android.gms:play-services-ads-identifier:18.2.0'
 
-    testImplementation 'junit:junit:4.12'
-    testImplementation 'org.mockito:mockito-core:2.8.9'
-    testImplementation "org.robolectric:robolectric:3.8"
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.mockito:mockito-core:5.14.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
 
-    androidTestImplementation "com.android.support:support-annotations:$appCompatVersion"
-    androidTestImplementation "com.android.support.test:runner:$supportTestVersion"
-    androidTestImplementation "com.android.support.test:rules:$supportTestVersion"
-    androidTestImplementation 'com.android.support.test.uiautomator:uiautomator-v18:2.1.3'
-    doclava 'com.google.doclava:doclava:1.0.6'
-}
-
-/* Library release process:
- *
- * 1. Change package version
- * 2. Run the following gradle commands in this order:
- *   generatePomFileForLibraryPublishPublication
- *   publishLibraryPublishPublicationToMavenLocal
- *   bintrayUpload
- */
-def packageVersion = '0.4.1'
-
-task sourceJar(type: Jar) {
-    classifier = 'sources'
-    from android.sourceSets.main.java.srcDirs
-}
-
-task javadoc(type: Javadoc, dependsOn: project.configurations.doclava) {
-    failOnError = false
-    title = null
-    source = android.sourceSets.main.java.srcDirs
-    options.doclet = "com.google.doclava.Doclava"
-    options.docletpath = configurations.doclava.files.asType(List)
-    classpath += project.files(android.getBootClasspath().join(File.pathSeparator))
-}
-
-task javadocJar(type: Jar, dependsOn: javadoc) {
-    classifier = 'javadoc'
-    from javadoc.destinationDir
-}
-
-afterEvaluate {
-    javadoc.classpath += files(android.libraryVariants.collect { variant ->
-        variant.javaCompile.classpath.files
-    })
-}
-
-publishing {
-    publications {
-        libraryPublish(MavenPublication) {
-            groupId 'com.google.android.libraries.tv'
-            artifactId 'companionlibrary'
-            version packageVersion
-            artifacts = configurations.archives.artifacts
-            artifact sourceJar
-            artifact javadocJar
-            pom.withXml {
-                def dependenciesNode = asNode().appendNode('dependencies')
-                configurations.compile.allDependencies.each {
-                    if(it.group != null && (it.name != null || "unspecified".equals(it.name)) && it.version != null)
-                    {
-                        def dependencyNode = dependenciesNode.appendNode('dependency')
-                        dependencyNode.appendNode('groupId', it.group)
-                        dependencyNode.appendNode('artifactId', it.name)
-                        dependencyNode.appendNode('version', it.version)
-                    }
-                }
-            }
-        }
-    }
-}
-
-// Optionally load keystore
-if (file("$rootProject/keystore.properties").exists()) {
-    def keystorePropertiesFile = rootProject.file("keystore.properties");
-    def keystoreProperties = new Properties()
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-
-    bintray {
-        user = keystoreProperties['BINTRAY_USER']
-        key = keystoreProperties['BINTRAY_API_KEY']
-        publications = ['libraryPublish']
-        publish = true
-        pkg {
-            repo = 'tif-companion'
-            name = 'tif-companion'
-            userOrg = 'google'
-            version {
-                name = packageVersion
-                gpg {
-                    sign = true
-                }
-            }
-        }
-    }
-} else {
-    println "Warning: keystore file does not exist. Library revision cannot be published."
+    androidTestImplementation 'androidx.annotation:annotation:1.9.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:rules:1.6.1'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
 }
