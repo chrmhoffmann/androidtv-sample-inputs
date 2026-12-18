@@ -35,12 +35,12 @@ public class SampleJobService extends EpgSyncWithAdsJobService {
     private String MPEG_DASH_CHANNEL_NAME = "MPEG_DASH";
     private String MPEG_DASH_CHANNEL_NUMBER = "3";
     private String MPEG_DASH_CHANNEL_LOGO
-            = "https://storage.googleapis.com/android-tv/images/mpeg_dash.png";
+            = "https://storage.googleapis.com/shaka-asset-icons/tears_of_steel.png";
     private int MPEG_DASH_ORIGINAL_NETWORK_ID = 101;
     private String TEARS_OF_STEEL_TITLE = "Tears of Steel";
     private String TEARS_OF_STEEL_DESCRIPTION = "Monsters invade a small town in this sci-fi flick";
     private String TEARS_OF_STEEL_ART
-            = "https://storage.googleapis.com/gtv-videos-bucket/sample/images/tears.jpg";
+            = "https://storage.googleapis.com/shaka-asset-icons/tears_of_steel.png";
     private String TEARS_OF_STEEL_SOURCE
             = "https://storage.googleapis.com/wvmedia/clear/h264/tears/tears.mpd";
     private static final long TEARS_OF_STEEL_START_TIME_MS = 0;
