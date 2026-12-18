@@ -38,6 +38,7 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Message;
 import androidx.annotation.RequiresApi;
+import androidx.core.content.ContextCompat;
 import android.util.Log;
 import android.util.LongSparseArray;
 import android.view.Surface;
@@ -114,7 +115,11 @@ public abstract class BaseTvInputService extends TvInputService {
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(TvInputManager.ACTION_BLOCKED_RATINGS_CHANGED);
         intentFilter.addAction(TvInputManager.ACTION_PARENTAL_CONTROLS_ENABLED_CHANGED);
-        registerReceiver(mParentalControlsBroadcastReceiver, intentFilter);
+        ContextCompat.registerReceiver(
+                this,
+                mParentalControlsBroadcastReceiver,
+                intentFilter,
+                ContextCompat.RECEIVER_EXPORTED);
     }
 
     private void updateChannelMap() {
