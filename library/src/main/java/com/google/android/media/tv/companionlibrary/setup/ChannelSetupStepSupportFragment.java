@@ -20,6 +20,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.os.Bundle;
 import androidx.leanback.app.GuidedStepSupportFragment;
@@ -30,6 +31,8 @@ import android.util.Log;
 import android.util.Pair;
 import android.widget.ProgressBar;
 import android.widget.Toast;
+import com.google.android.media.tv.companionlibrary.model.Channel;
+import com.google.android.media.tv.companionlibrary.model.ModelUtils;
 import com.google.android.media.tv.companionlibrary.sync.EpgSyncJobService;
 import com.google.android.media.tv.companionlibrary.sync.SyncStatusBroadcastReceiver;
 import com.google.android.media.tv.companionlibrary.sync.SyncStatusBroadcastReceiver.SyncListener;
@@ -50,10 +53,12 @@ public abstract class ChannelSetupStepSupportFragment<J extends EpgSyncJobServic
 
     private static final long FULL_SYNC_FREQUENCY_MILLIS = 1000 * 60 * 60 * 24; // 24 hour
     private static final long FULL_SYNC_WINDOW_SEC = 1000 * 60 * 60 * 24 * 14; // 2 weeks
+    private static final long ACTION_ID_INCLUDE_SCRAMBLED = 100;
 
     private ChannelSetupStylist mChannelSetupStylist;
     private String mInputId;
     private SyncStatusBroadcastReceiver mSyncStatusChangedReceiver;
+    private final List<Channel> mScrambledChannels = new ArrayList<>();
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -133,7 +138,27 @@ public abstract class ChannelSetupStepSupportFragment<J extends EpgSyncJobServic
 
     @Override
     public void onGuidedActionClicked(GuidedAction action) {
+        if (action.getId() == ACTION_ID_INCLUDE_SCRAMBLED) {
+            return;
+        }
         if (action.getId() == GuidedAction.ACTION_ID_FINISH) {
+            GuidedAction includeAction = findActionById(ACTION_ID_INCLUDE_SCRAMBLED);
+            boolean includeScrambled = includeAction == null || includeAction.isChecked();
+            SharedPreferences sharedPreferences =
+                    requireContext()
+                            .getSharedPreferences(
+                                    EpgSyncJobService.PREFERENCE_EPG_SYNC, Context.MODE_PRIVATE);
+            sharedPreferences
+                    .edit()
+                    .putBoolean(EpgSyncJobService.PREF_KEY_INCLUDE_SCRAMBLED, includeScrambled)
+                    .apply();
+            if (!includeScrambled && !mScrambledChannels.isEmpty()) {
+                for (Channel channel : mScrambledChannels) {
+                    requireContext()
+                            .getContentResolver()
+                            .delete(TvContract.buildChannelUri(channel.getId()), null, null);
+                }
+            }
             getActivity().setResult(Activity.RESULT_OK);
             finishGuidedStepSupportFragments();
         } else if (action.getId() == GuidedAction.ACTION_ID_CANCEL) {
@@ -165,12 +190,37 @@ public abstract class ChannelSetupStepSupportFragment<J extends EpgSyncJobServic
 
     @Override
     public void onScanFinished() {
-        List<GuidedAction> actions = new ArrayList<>(1);
+        mScrambledChannels.clear();
+        if (mInputId != null && getContext() != null) {
+            List<Channel> channels = ModelUtils.getChannels(getContext().getContentResolver());
+            for (Channel channel : channels) {
+                if (mInputId.equals(channel.getInputId()) && channel.isScrambled()) {
+                    mScrambledChannels.add(channel);
+                }
+            }
+        }
+        List<GuidedAction> actions = new ArrayList<>(2);
         actions.add(
                 new GuidedAction.Builder(getContext())
                         .id(GuidedAction.ACTION_ID_FINISH)
                         .title(R.string.lb_guidedaction_finish_title)
                         .build());
+        if (!mScrambledChannels.isEmpty()) {
+            int scrambledCount = mScrambledChannels.size();
+            actions.add(
+                    new GuidedAction.Builder(getContext())
+                            .id(ACTION_ID_INCLUDE_SCRAMBLED)
+                            .title(R.string.tif_channel_setup_include_scrambled)
+                            .description(
+                                    getResources()
+                                            .getQuantityString(
+                                                    R.plurals.tif_channel_setup_scrambled_count,
+                                                    scrambledCount,
+                                                    scrambledCount))
+                            .checkSetId(GuidedAction.CHECKBOX_CHECK_SET_ID)
+                            .checked(false)
+                            .build());
+        }
         setActions(actions);
         setupPeriodicSync();
     }

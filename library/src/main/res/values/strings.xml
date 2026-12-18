@@ -25,4 +25,9 @@
     <string name="tif_channel_error_unknown">Unknown error</string>
     <string name="tif_channel_error_no_channels">No channels found</string>
     <string name="tif_channel_error_no_programs">No programs found</string>
+    <string name="tif_channel_setup_include_scrambled">Include scrambled channels</string>
+    <plurals name="tif_channel_setup_scrambled_count">
+        <item quantity="one">%1$d scrambled channel found</item>
+        <item quantity="other">%1$d scrambled channels found</item>
+    </plurals>
 </resources>

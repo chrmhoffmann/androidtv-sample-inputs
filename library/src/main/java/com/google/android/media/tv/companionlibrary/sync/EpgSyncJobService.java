@@ -102,6 +102,9 @@ public abstract class EpgSyncJobService extends JobService {
     public static final String BUNDLE_KEY_ERROR_REASON =
             EpgSyncJobService.class.getPackage().getName() + ".bundle_key_error_reason";
 
+    /** Key for SharedPreferences storing whether scrambled channels should be included. */
+    public static final String PREF_KEY_INCLUDE_SCRAMBLED = "include_scrambled_channels";
+
     /**
      * The name for the {@link android.content.SharedPreferences} file used for storing syncing
      * metadata.
@@ -442,6 +445,19 @@ public abstract class EpgSyncJobService extends JobService {
             } catch (EpgSyncException e) {
                 broadcastError(e.getReason());
                 return null;
+            }
+            if (params.getJobId() == PERIODIC_SYNC_JOB_ID) {
+                SharedPreferences prefs =
+                        mContext.getSharedPreferences(PREFERENCE_EPG_SYNC, Context.MODE_PRIVATE);
+                if (!prefs.getBoolean(PREF_KEY_INCLUDE_SCRAMBLED, true)) {
+                    List<Channel> filtered = new ArrayList<>(tvChannels.size());
+                    for (Channel channel : tvChannels) {
+                        if (!channel.isScrambled()) {
+                            filtered.add(channel);
+                        }
+                    }
+                    tvChannels = filtered;
+                }
             }
             ModelUtils.updateChannels(
                     mContext,
